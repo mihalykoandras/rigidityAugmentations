@@ -2,7 +2,6 @@
 
 #include <gtest/gtest.h>
 
-#include <cstdlib>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -85,15 +84,20 @@ TEST(SimpleGraphTest, ReadFromInputRejectsLoops) {
     EXPECT_THROW(g.readFromInput(), int);
 }
 
-// BUG: vertex ids are not validated, an edge to a non-existing vertex is accepted.
-TEST(SimpleGraphTest, BugReadFromInputAcceptsOutOfRangeVertex) {
-    CinRedirect in("3 1\n0 5\n");
-    SimpleGraph g;
-    EXPECT_ANY_THROW(g.readFromInput());
+TEST(SimpleGraphTest, ReadFromInputRejectsOutOfRangeVertex) {
+    {
+        CinRedirect in("3 1\n0 3\n");
+        SimpleGraph g;
+        EXPECT_THROW(g.readFromInput(), int);
+    }
+    {
+        CinRedirect in("3 1\n-1 0\n");
+        SimpleGraph g;
+        EXPECT_THROW(g.readFromInput(), int);
+    }
 }
 
-// BUG: the default constructor leaves numberOfVertices uninitialized.
-TEST(SimpleGraphTest, BugDefaultConstructorLeavesVertexCountUninitialized) {
+TEST(SimpleGraphTest, DefaultConstructorCreatesEmptyGraph) {
     checkDefaultConstructedOnDirtyMemory<SimpleGraph>([](SimpleGraph& g) {
         EXPECT_EQ(g.getNumberOfNodes(), 0);
     });
@@ -195,8 +199,7 @@ TEST(DirectedHyperGraphTest, SizeConstructorCreatesIsolatedVertices) {
     }
 }
 
-// BUG: the default constructor leaves size uninitialized.
-TEST(DirectedHyperGraphTest, BugDefaultConstructorLeavesSizeUninitialized) {
+TEST(DirectedHyperGraphTest, DefaultConstructorCreatesEmptyGraph) {
     checkDefaultConstructedOnDirtyMemory<DirectedHyperGraph>([](DirectedHyperGraph& H) {
         EXPECT_EQ(H.getNumberOfVertices(), 0u);
     });
@@ -219,20 +222,20 @@ TEST(DirectedHyperGraphTest, SimpleGraphConstructorOrientsEdgesTowardsFirstEndpo
     EXPECT_EQ(H.getInDegree(2), 0);
 }
 
-// BUG: vertices are looked up by name (vertices[name]) although the vector is indexed
-// by insertion order. For the edge (1, 0) the head becomes vertex 0 instead of vertex 1.
-TEST(DirectedHyperGraphTest, BugSimpleGraphConstructorIndexesVerticesByName) {
+// Edge (1, 0) lists vertex 1 first: ids must still match the SimpleGraph's vertex indices.
+TEST(DirectedHyperGraphTest, SimpleGraphConstructorKeepsVertexIndices) {
     DirectedHyperGraph H(makeGraph(2, {{1, 0}}));
-    std::shared_ptr<Vertex> vertexNamedOne = H.getVertex(0);
-    ASSERT_EQ(vertexNamedOne->getName(), 1);
-    EXPECT_EQ(H.getInDegree(vertexNamedOne), 1);
+    EXPECT_EQ(H.getVertex(0)->getName(), 0);
+    EXPECT_EQ(H.getVertex(1)->getName(), 1);
+    EXPECT_EQ(H.getInDegree(1), 1);
+    EXPECT_EQ(H.getInDegree(0), 0);
 }
 
-// BUG: isolated vertices of the SimpleGraph are never inserted, although they are counted.
-TEST(DirectedHyperGraphTest, BugSimpleGraphConstructorSkipsIsolatedVertices) {
+TEST(DirectedHyperGraphTest, SimpleGraphConstructorCreatesIsolatedVertices) {
     DirectedHyperGraph H(makeGraph(3, {{0, 1}}));
     EXPECT_EQ(H.getNumberOfVertices(), 3u);
-    EXPECT_NO_THROW(H.getVertex(2));
+    ASSERT_NO_THROW(H.getVertex(2));
+    EXPECT_EQ(H.getVertex(2)->getName(), 2);
 }
 
 TEST(DirectedHyperGraphTest, CopyConstructorCopiesVerticesAndEdges) {
@@ -244,13 +247,25 @@ TEST(DirectedHyperGraphTest, CopyConstructorCopiesVerticesAndEdges) {
     EXPECT_EQ(C.getInDegree(0), 1);
 }
 
-// BUG: the copy constructor does not copy vertexNameToID, so the copy accepts
-// a vertex name that already exists.
-TEST(DirectedHyperGraphTest, BugCopyConstructorDropsVertexNameMap) {
+TEST(DirectedHyperGraphTest, CopyConstructorKeepsVertexNameMap) {
     DirectedHyperGraph H(2);
     DirectedHyperGraph C(H);
     C.insertNewVertex(0);
     EXPECT_THROW(C.getVertex(2), std::runtime_error);
+}
+
+TEST(DirectedHyperGraphTest, CopyConstructorMakesIndependentCopy) {
+    TestableDirectedHyperGraph H(2);
+    H.addDirEdge(H.getVertex(0), H.getVertex(1));
+    TestableDirectedHyperGraph C(H);
+    C.changeDirection(*C.directedHyperEdges.front(), C.getVertex(1));
+    C.getUndirectedHyperEdges()->at(0)->deleteHyperedge();
+
+    EXPECT_EQ(H.directedHyperEdges.front()->getHead(), H.getVertex(0));
+    EXPECT_EQ(H.getInDegree(0), 1);
+    EXPECT_EQ(countNodes(H.headOf(0)), 1);
+    EXPECT_EQ(countNodes(H.headOf(1)), 0);
+    EXPECT_TRUE(H.getUndirectedHyperEdges()->at(0)->isStillExistsing());
 }
 
 TEST(DirectedHyperGraphTest, InsertNewVertexAddsOnlyUnknownNames) {
@@ -263,9 +278,10 @@ TEST(DirectedHyperGraphTest, InsertNewVertexAddsOnlyUnknownNames) {
     EXPECT_EQ(H.getVertex(2)->getId(), 2);
 }
 
-// BUG: insertNewVertex does not update size, so the vertex count gets out of sync.
-TEST(DirectedHyperGraphTest, BugInsertNewVertexDoesNotUpdateVertexCount) {
+TEST(DirectedHyperGraphTest, InsertNewVertexUpdatesVertexCount) {
     DirectedHyperGraph H(2);
+    H.insertNewVertex(1);
+    EXPECT_EQ(H.getNumberOfVertices(), 2u);
     H.insertNewVertex(7);
     EXPECT_EQ(H.getNumberOfVertices(), 3u);
 }
@@ -307,16 +323,18 @@ TEST(DirectedHyperGraphTest, ChangeDirectionSetsNewHead) {
     EXPECT_EQ(H.getInDegree(1), 1);
 }
 
-// BUG: changeDirection does not decrease the in-degree of the old head and does
-// not move the edge between the headOf lists (unlike M_compHyperGraph::changeDirection).
-TEST(DirectedHyperGraphTest, BugChangeDirectionKeepsOldHeadDegree) {
+TEST(DirectedHyperGraphTest, ChangeDirectionMovesEdgeFromOldHead) {
     TestableDirectedHyperGraph H(2);
     H.addDirEdge(H.getVertex(0), H.getVertex(1));
     H.changeDirection(*H.directedHyperEdges.front(), H.getVertex(1));
 
     EXPECT_EQ(H.getInDegree(0), 0);
     EXPECT_EQ(countNodes(H.headOf(0)), 0);
-    EXPECT_EQ(countNodes(H.headOf(1)), 1);
+    ASSERT_EQ(countNodes(H.headOf(1)), 1);
+    EXPECT_EQ(H.headOf(1)->getFirst()->getData(), H.directedHyperEdges.front());
+
+    DirectedHyperEdge notInGraph(H.getVertex(0), H.getUndirectedHyperEdges()->at(0));
+    EXPECT_THROW(H.changeDirection(notInGraph, H.getVertex(1)), std::runtime_error);
 }
 
 TEST(DirectedHyperGraphTest, ReadFromInputReadsHyperEdgeWithHeadFirst) {
@@ -331,18 +349,13 @@ TEST(DirectedHyperGraphTest, ReadFromInputReadsHyperEdgeWithHeadFirst) {
     EXPECT_EQ(namesOf(H.getUndirectedHyperEdges()->at(0)->getVertices()), (std::set<int>{0, 1, 2}));
 }
 
-// BUG: a hyperedge without vertices is not rejected; vertices[-1] is accessed (UB).
-TEST(DirectedHyperGraphDeathTest, BugReadFromInputAcceptsEmptyHyperEdge) {
-    EXPECT_EXIT({
-        CinRedirect in("1\n-1\n");
-        DirectedHyperGraph H(3);
-        try {
-            H.readFromInput();
-        } catch (...) {
-            std::exit(0);
-        }
-        std::exit(1);
-    }, ::testing::ExitedWithCode(0), "");
+TEST(DirectedHyperGraphTest, ReadFromInputRejectsEmptyHyperEdge) {
+    CinRedirect in("1\n-1\n");
+    DirectedHyperGraph H(3);
+    CaptureStdout();
+    EXPECT_THROW(H.readFromInput(), int);
+    GetCapturedStdout();
+    EXPECT_EQ(H.getNumberOfEdges(), 0u);
 }
 
 TEST(DirectedHyperGraphTest, PrintListsDirectedEdges) {

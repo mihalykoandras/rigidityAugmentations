@@ -76,7 +76,7 @@ class M_compHyperGraph : public DirectedHyperGraph {
         ell = ell_;
         size = n;
         SpanningGraph = SimpleGraph(size);
-        for (size_t i = 0; i < size; i++) {
+        for (size_t i = 0; i < n; i++) {
             insertNewVertex(i);
         }
         comeFrom = std::vector<Node<std::shared_ptr<DirectedHyperEdge> >* >(n);

@@ -120,10 +120,7 @@ TEST(M_compHyperGraphTest, CopyConstructorCopiesState) {
     EXPECT_EQ(existingHyperEdges(C), existingHyperEdges(HG));
 }
 
-// BUG: the copy is shallow (headOf lists and directed edges are shared), so
-// re-orienting edges in the copy corrupts the original. RedundHyperGraph(HG)
-// relies on this copy constructor.
-TEST(M_compHyperGraphTest, BugCopyConstructorSharesOrientationWithOriginal) {
+TEST(M_compHyperGraphTest, ReorientingCopyLeavesOriginalIntact) {
     M_compHyperGraph HG = graphWithEdge01();
     M_compHyperGraph C(HG);
     C.getT(0, 2);  // re-orients 0-1 towards vertex 1 in the copy

@@ -55,9 +55,6 @@ or run the test binary directly, which also accepts the GoogleTest flags:
 ./build/test/unit_tests --gtest_filter='M_compHyperGraphTest.*'
 ```
 
-Tests whose name starts with `Bug` document known, not yet fixed bugs and are expected to fail until the bug is fixed. 
-To run only the rest, use `--gtest_filter='-*Bug*'` (or `ctest -E Bug`).
-
 ### Contribution
 
 The code is under construction, some features are still missing. Any remark on bugs, realization, style or any other contribution is highly appreciated. 

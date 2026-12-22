@@ -66,9 +66,7 @@ TEST(RedundHyperGraphTest, CopyConstructorGivesSameResults) {
     EXPECT_EQ(namesOf(C.findTransversal()), (std::set<int>{1, 2, 3}));
 }
 
-// BUG: the copy shares the edge orientation with the original (shallow
-// M_compHyperGraph copy), so using the original first breaks the copy.
-TEST(RedundHyperGraphTest, BugCopyIsCorruptedByUsingTheOriginal) {
+TEST(RedundHyperGraphTest, UsingTheOriginalLeavesCopyIntact) {
     RedundHyperGraph R(buildMComp(4, 1, 1, kStar));
     RedundHyperGraph C(R);
     std::set<int> expected = namesOf(R.findTransversal());

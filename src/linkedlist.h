@@ -40,6 +40,9 @@ template<typename T>class List{
             first = next;
         }
     }
+    // The list owns its nodes, so copying would delete them twice
+    List(const List&) = delete;
+    List& operator=(const List&) = delete;
 
     void push_front(T new_data);
     void deleteNode(Node<T>* nodeToDelete);

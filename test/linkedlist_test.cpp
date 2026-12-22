@@ -2,7 +2,7 @@
 
 #include <gtest/gtest.h>
 
-#include <cstdlib>
+#include <type_traits>
 #include <vector>
 
 #include "linkedlist.h"
@@ -87,15 +87,8 @@ TEST(ListTest, DeletingAllNodesEmptiesListAndNullIsIgnored) {
     EXPECT_EQ(list.getFirst(), nullptr);
 }
 
-// BUG: List owns raw node pointers but keeps the implicit copy constructor, so a
-// copy shares the nodes and both destructors delete them (double free).
-TEST(ListDeathTest, BugCopyingListCausesDoubleFree) {
-    EXPECT_EXIT({
-        {
-            List<int> original;
-            original.push_front(1);
-            { List<int> copy(original); }
-        }
-        std::exit(0);
-    }, ::testing::ExitedWithCode(0), "");
+// List owns raw node pointers, a copy would share the nodes and delete them twice.
+TEST(ListTest, IsNotCopyable) {
+    EXPECT_FALSE(std::is_copy_constructible<List<int> >::value);
+    EXPECT_FALSE(std::is_copy_assignable<List<int> >::value);
 }

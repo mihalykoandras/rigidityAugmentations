@@ -15,7 +15,38 @@ void SimpleGraph::readFromInput() {
             std::cerr << "No loop edges are allowed." << std::endl;
             throw 12;
         }
+        if (a < 0 || b < 0 || a >= numberOfVertices || b >= numberOfVertices) {
+            std::cerr << "Vertex index out of range." << std::endl;
+            throw 13;
+        }
         addEdge(a, b);
+    }
+}
+
+DirectedHyperGraph::DirectedHyperGraph(const DirectedHyperGraph& HG)
+    : vertices(HG.vertices), vertexNameToID(HG.vertexNameToID), inDegree(HG.inDegree), size(HG.size) {
+    // Vertices are immutable, so they are shared. Hyperedges and their directions
+    // are copied, so that modifying the copy leaves the original intact.
+    std::map<const HyperEdge*, std::shared_ptr<HyperEdge> > hyperEdgeCopy;
+    for (const auto& e : HG.undirectedHyperEdges) {
+        undirectedHyperEdges.push_back(std::make_shared<HyperEdge>(*e));
+        hyperEdgeCopy[e.get()] = undirectedHyperEdges.back();
+    }
+    std::map<const DirectedHyperEdge*, std::shared_ptr<DirectedHyperEdge> > dirEdgeCopy;
+    for (const auto& d : HG.directedHyperEdges) {
+        std::shared_ptr<HyperEdge>& e = hyperEdgeCopy[d->getHyperEdge().get()];
+        if (!e)  // not listed among the undirected hyperedges
+            e = std::make_shared<HyperEdge>(*d->getHyperEdge());
+        directedHyperEdges.push_back(std::make_shared<DirectedHyperEdge>(d->getHead(), e));
+        dirEdgeCopy[d.get()] = directedHyperEdges.back();
+    }
+    for (const auto& list : HG.headOfHyperEdge) {  // rebuild the lists in the same order
+        std::vector<std::shared_ptr<DirectedHyperEdge> > edges;
+        for (auto node = list->getFirst(); node != NULL; node = node->getNext())
+            edges.push_back(dirEdgeCopy[node->getData().get()]);
+        headOfHyperEdge.push_back(std::make_shared<List<std::shared_ptr<DirectedHyperEdge> > >());
+        for (auto it = edges.rbegin(); it != edges.rend(); ++it)
+            headOfHyperEdge.back()->push_front(*it);
     }
 }
 
@@ -83,6 +114,16 @@ void DirectedHyperGraph::addDirEdge(const std::shared_ptr<Vertex>&  head, const 
 }
 
 void DirectedHyperGraph::changeDirection(DirectedHyperEdge& edge, const std::shared_ptr<Vertex>& to) {
+    std::shared_ptr<Vertex> from = edge.getHead();
+    Node<std::shared_ptr<DirectedHyperEdge> >* node = headOf(from)->getFirst();
+    while (node != NULL && node->getData().get() != &edge)
+        node = node->getNext();
+    if (node == NULL)
+        throw std::runtime_error("The edge is not in the graph");
+
+    headOf(to)->push_front(node->getData());
+    headOf(from)->deleteNode(node);
+    decreaseInDegree(from);
     edge.setHead(to);
     increaseInDegree(to);
 }
@@ -104,6 +145,10 @@ void DirectedHyperGraph::readFromInput() {
             if (h == -1)  // Hack to store head
                 h = v;
             std::cin >> v;
+        }
+        if (h == -1) {
+            std::cerr << "Hyperedges must have at least one vertex." << std::endl;
+            throw 14;
         }
         std::shared_ptr<HyperEdge> newHyperEgde =
              std::make_shared<HyperEdge>(edgeVertices, undirectedHyperEdges.size());

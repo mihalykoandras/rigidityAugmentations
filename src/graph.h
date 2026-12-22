@@ -29,7 +29,7 @@ struct Edge {
 class SimpleGraph {
 // the very simple basic graph implementation, nodes indexed by ints
  private:
-    int numberOfVertices;
+    int numberOfVertices = 0;
     std::vector<Edge> edgeList;
     std::map<int, std::vector<int> > neighborLists;
 
@@ -174,7 +174,7 @@ class DirectedHyperGraph {
 
         std::list<std::shared_ptr<DirectedHyperEdge> > directedHyperEdges;
         std::vector<std::shared_ptr<HyperEdge> > undirectedHyperEdges;
-        size_t size;
+        size_t size = 0;
 
         inline List<std::shared_ptr<DirectedHyperEdge> >* headOf(int id) {
             return headOfHyperEdge[id].get();
@@ -202,33 +202,19 @@ class DirectedHyperGraph {
  public:
         DirectedHyperGraph() {}
         explicit DirectedHyperGraph(size_t n) {
-            size = n;
-            for (size_t i = 0; i < size; i++) {
+            for (size_t i = 0; i < n; i++) {
                 insertNewVertex(i);
             }
         }
 
-        explicit DirectedHyperGraph(const SimpleGraph& G) {
-            size = G.getNumberOfNodes();
-
-            std::vector<Edge> graphEdges = G.getEdges();
-
-            for (const auto& e : graphEdges) {
+        explicit DirectedHyperGraph(const SimpleGraph& G) : DirectedHyperGraph(G.getNumberOfNodes()) {
+            for (const auto& e : G.getEdges()) {
                 std::vector<int> edge = e.getEdge();
-                insertNewVertex(edge[0]);
-                insertNewVertex(edge[1]);
-                addDirEdge(vertices[edge[0]], vertices[edge[1]]);
+                addDirEdge(getVertex(edge[0]), getVertex(edge[1]));
             }
         }
 
-        DirectedHyperGraph(const DirectedHyperGraph& HG) {
-            vertices = HG.vertices;
-            directedHyperEdges = HG.directedHyperEdges;
-            undirectedHyperEdges = HG.undirectedHyperEdges;
-            size = HG.size;
-            headOfHyperEdge = HG.headOfHyperEdge;
-            inDegree = HG.inDegree;
-        }
+        DirectedHyperGraph(const DirectedHyperGraph& HG);  // deep copy
 
         ~DirectedHyperGraph() {}
 
@@ -240,6 +226,7 @@ class DirectedHyperGraph {
                 headOfHyperEdge.push_back(std::make_shared<List <std::shared_ptr<DirectedHyperEdge> > >());
                 // add new List of hyperedges it can be head of, too
                 inDegree.push_back(0);
+                size = vertices.size();
             }
         }
 
