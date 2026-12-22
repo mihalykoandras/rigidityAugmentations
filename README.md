@@ -12,13 +12,16 @@ and [Globally rigid augmentation of rigid graphs](https://egres.elte.hu/tr/egres
 ### Usage
 
 The code is tested with C++14. 
-Can be compiled with g++ by 
+Build with CMake (3.14+):
 
->g++ *.cpp -std=c++14 -O3 -o rigidAugmentations
+```
+cmake -S . -B build
+cmake --build build
+```
 
-The driver (main.cpp) accepts two parameters, k and l. Default value is (k,l) = (2,3). For example with the previous compile running
+The build type defaults to Release. The driver (main.cpp) accepts two parameters, k and l. Default value is (k,l) = (2,3). For example running
 
->./rigidAugmentations 1 1 
+>./build/rigidAugmentations 1 1 
 
 will work on the (1,1)-sparsity matroid, (i.e. graphical matroid, aka tree).
 
