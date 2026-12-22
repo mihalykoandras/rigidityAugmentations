@@ -12,20 +12,51 @@ and [Globally rigid augmentation of rigid graphs](https://egres.elte.hu/tr/egres
 ### Usage
 
 The code is tested with C++14. 
-Build with CMake (3.14+):
+The sources are in `src/`, the unit tests in `test/`. Build with CMake (3.20+):
 
 ```
 cmake -S . -B build
 cmake --build build
 ```
 
-The build type defaults to Release. The driver (main.cpp) accepts two parameters, k and l. Default value is (k,l) = (2,3). For example running
+The build type defaults to Release. The unit tests need [GoogleTest](https://github.com/google/googletest), which is found with `find_package(GTest)` 
+(e.g. a system installation, or pass `-DGTEST_ROOT=<path>`). To build without tests, add `-DBUILD_TESTING=OFF` to the first command.
+
+The driver (src/main.cpp) accepts two parameters, k and l. Default value is (k,l) = (2,3). For example running
 
 >./build/rigidAugmentations 1 1 
 
 will work on the (1,1)-sparsity matroid, (i.e. graphical matroid, aka tree).
 
 The program reads the graph in edge-list form from the standard input and writes to the standard input. 
+
+### Unit tests
+
+The tests use GoogleTest. Either install it on the system and use the build above, or get it with [Conan 2](https://conan.io) (see `conanfile.txt`):
+
+```
+conan install . --build=missing
+cmake --preset conan-release
+cmake --build --preset conan-release
+```
+
+(With CMake older than 3.23, use `cmake -S . -B build/Release -DCMAKE_TOOLCHAIN_FILE=build/Release/generators/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release` instead of the presets.)
+
+Run the tests with CTest from the build directory (`build`, or `build/Release` with Conan), or with `ctest --preset conan-release`:
+
+```
+ctest --test-dir build --output-on-failure
+```
+
+or run the test binary directly, which also accepts the GoogleTest flags:
+
+```
+./build/test/unit_tests
+./build/test/unit_tests --gtest_filter='M_compHyperGraphTest.*'
+```
+
+Tests whose name starts with `Bug` document known, not yet fixed bugs and are expected to fail until the bug is fixed. 
+To run only the rest, use `--gtest_filter='-*Bug*'` (or `ctest -E Bug`).
 
 ### Contribution
 
